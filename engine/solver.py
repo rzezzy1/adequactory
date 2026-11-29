@@ -2,9 +2,9 @@ import json
 from pathlib import Path
 
 import pulp
+from pulp.apis.core import arch, operating_system
 
 from engine.models import FactoryResult, Form, Item, Recipe, StackSize, VariablePower
-from engine.recipe_parser import parse_game_data
 
 ###############################################################################################
 # Will eventually be replaced by user input
@@ -12,7 +12,7 @@ from engine.recipe_parser import parse_game_data
 #     final_product_name = 'Desc_ModularFrameHeavy_C'
 ###############################################################################################
 
-
+CBC_PATH = Path(pulp.__file__).parent / "solverdir" / "cbc" / operating_system / arch / "cbc"
 
 def season_item_dict(item_dict: dict) -> dict:
     pre_output: dict = item_dict.copy()
@@ -30,9 +30,7 @@ def import_game_data() -> tuple[dict[str, Item], dict[str, Recipe]]:
     recipes_path =Path(__file__).parent.parent /  "data/parsed/recipes.json"
 
     if not Path(items_path).is_file() or not Path(recipes_path).is_file():
-        print("items and/or recipes json files not found. Generating.")
-        items, recipes = parse_game_data(Path(__file__).parent.parent / "data/raw/en-US.json")
-        return (items, recipes)
+        raise FileNotFoundError("items and/or recipes json files not found. Exiting.")
 
     print("Items and recipes json files found. Using those.")
     with open(file=items_path, mode='r', encoding='utf-8') as items_file:
@@ -56,13 +54,11 @@ def import_game_data() -> tuple[dict[str, Item], dict[str, Recipe]]:
 
     return (items, recipes)
 
-def solve_factory(final_product_name: str, input_resources: dict[str, float], veto_list: list[str]) -> FactoryResult:
+def solve_factory(final_product_name: str, input_resources: dict[str, float], veto_list: list[str], recipes_dict: dict[str, Recipe], items_dict: dict[str, Item]) -> FactoryResult:
 
-    items, recipes = import_game_data()
+    # items, recipes = import_game_data()
 
-    print(recipes["Recipe_AILimiter_C"])
-
-    final_product = items[final_product_name]
+    final_product = items_dict[final_product_name]
 
     # Will eventually read a save file to determine what recipes are available
     # available_recipes = recipes
@@ -79,7 +75,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
     missing_products_count = 0
 
     target_item = final_product
-    for consider_recipe in recipes.values():
+    for consider_recipe in recipes_dict.values():
         if consider_recipe.products == []:
             missing_products_count+=1
         for search_product in consider_recipe.products:
@@ -94,9 +90,9 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
 
     ingredient_iterator = 0
     while ingredient_iterator < len(all_ingredients):
-        target_item = items[all_ingredients[ingredient_iterator]]
+        target_item = items_dict[all_ingredients[ingredient_iterator]]
         # print(f'Looking for recipes for {target_item}')
-        for consider_recipe in recipes.values():
+        for consider_recipe in recipes_dict.values():
             if consider_recipe.products == []:
                 missing_products_count+=1
             for search_product in consider_recipe.products:
@@ -134,8 +130,8 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
 
     def production_coefficient(item_name: str, recipe_name: str) -> float:
         coeff = (
-        recipes[recipe_name].products.get(item_name, 0)/recipes[recipe_name].recipe_time
-        - recipes[recipe_name].ingredients.get(item_name, 0)/recipes[recipe_name].recipe_time
+        recipes_dict[recipe_name].products.get(item_name, 0)/recipes_dict[recipe_name].recipe_time
+        - recipes_dict[recipe_name].ingredients.get(item_name, 0)/recipes_dict[recipe_name].recipe_time
         )
         return coeff
 
@@ -153,7 +149,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
     #     resource_availability["Desc_Coal_C"] = -480*4
     ###############################################################################################
     for class_name, quantity in input_resources.items():
-        if items[class_name].form != Form.SOLID:
+        if items_dict[class_name].form != Form.SOLID:
             volume_multiplier = 1000
         else:
             volume_multiplier = 1
@@ -169,9 +165,9 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
             rhs = resource_availability[item]
         )
 
-        is_not_sinkable = not items[item].can_be_discarded
-        is_fluid = items[item].form != Form.SOLID
-        is_not_burnable = items[item].energy_value == 0
+        is_not_sinkable = not items_dict[item].can_be_discarded
+        is_fluid = items_dict[item].form != Form.SOLID
+        is_not_burnable = items_dict[item].energy_value == 0
 
         if ((is_not_sinkable or is_fluid) and is_not_burnable):
             factory_model += pulp.LpConstraint(
@@ -184,7 +180,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
         if item == final_product_name:
             factory_model += lhs
 
-    factory_model.solve()
+    factory_model.solve(pulp.COIN_CMD(path=str(CBC_PATH), msg=False))
     # print(pulp.LpStatus[factory_model.status])
 
     return_status = pulp.LpStatus[factory_model.status]
@@ -198,7 +194,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
         if solution is None:
             raise ValueError("Found None recipe rate even though optimal solution was found")
         elif solution > 10**-6:
-            print(f'{recipes[recipe].display_name}: {solution}')
+            print(f'{recipes_dict[recipe].display_name}: {solution}')
             return_recipe_rates[recipe] = solution
 
 
@@ -218,4 +214,5 @@ if __name__ == "__main__":
                             "Desc_OreGold_C": 480.0,
                             "Desc_Coal_C": 480.0*4}
     veto_list_hard = ["Recipe_Alternate_IngotIron_C", "Recipe_Diamond_C"]
-    solve_factory(final_product_name_hard, input_resources_hard, veto_list_hard)
+    items_dict, recipes_dict = import_game_data()
+    solve_factory(final_product_name_hard, input_resources_hard, veto_list_hard, recipes_dict, items_dict)

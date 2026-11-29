@@ -198,6 +198,8 @@ class VetoList(QtWidgets.QWidget):
 class AdequactoryGui(QtWidgets.QWidget):
     def __init__(self, items_dict: dict[str, Item], recipes_dict: dict[str, Recipe]):
         super().__init__()
+        self.recipes_dict = recipes_dict
+        self.items_dict = items_dict
 
         self.setWindowTitle("Adequactory: A Satisfactory Production Calculator")
 
@@ -246,18 +248,18 @@ class AdequactoryGui(QtWidgets.QWidget):
         self.calculate_button.clicked.connect(self.calculate)
 
     @QtCore.Slot()
-    def calculate(self, recipes_dict: dict[str, Recipe]):
+    def calculate(self):
         # print(self.resource_list.get_resources())
         target_item = self.target_selector.currentData()
         input_resources = self.resource_list.get_resources()
-        solver_results = solve_factory(target_item, input_resources, self.veto_list.rows)
+        solver_results = solve_factory(target_item, input_resources, self.veto_list.rows, self.recipes_dict, self.items_dict)
         print("SOLVER FUNCTION OUTPUT BELOW")
         print(solver_results)
-        self.recipes_list.show_results(solver_results, recipes_dict)
+        self.recipes_list.show_results(solver_results, self.recipes_dict)
 
     @QtCore.Slot(str)
-    def veto_recipe(self, recipe_name: str, recipes_dict: dict[str, Recipe]):
-        new_veto = VetoedRecipe(recipes_dict, recipe_name)
+    def veto_recipe(self, recipe_name: str):
+        new_veto = VetoedRecipe(self.recipes_dict, recipe_name)
         self.veto_list.rows.append(recipe_name)
         self.veto_list.main_layout.addWidget(new_veto)
         new_veto.unveto_requested.connect(self.unveto_recipe)
