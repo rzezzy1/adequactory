@@ -12,7 +12,7 @@ from engine.models import FactoryResult, Form, Item, Recipe, StackSize, Variable
 #     final_product_name = 'Desc_ModularFrameHeavy_C'
 ###############################################################################################
 
-CBC_PATH = Path(pulp.__file__).parent / "solverdir" / "cbc" / operating_system / arch / "cbc"
+CBC_PATH = Path(pulp.__file__).parent / "solverdir" / "cbc" / operating_system / arch / pulp.COIN_CMD.executableExtension("cbc")
 
 def season_item_dict(item_dict: dict) -> dict:
     pre_output: dict = item_dict.copy()
