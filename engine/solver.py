@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 import pulp
@@ -6,11 +7,7 @@ from pulp.apis.core import arch, operating_system
 
 from engine.models import FactoryResult, Form, Item, Recipe, StackSize, VariablePower
 
-###############################################################################################
-# Will eventually be replaced by user input
-# if __name__ == "__main__":
-#     final_product_name = 'Desc_ModularFrameHeavy_C'
-###############################################################################################
+logger = logging.getLogger(__name__)
 
 CBC_PATH = Path(pulp.__file__).parent / "solverdir" / "cbc" / operating_system / arch / pulp.COIN_CMD.executableExtension("cbc")
 
@@ -32,7 +29,7 @@ def import_game_data() -> tuple[dict[str, Item], dict[str, Recipe]]:
     if not Path(items_path).is_file() or not Path(recipes_path).is_file():
         raise FileNotFoundError("items and/or recipes json files not found. Exiting.")
 
-    print("Items and recipes json files found. Using those.")
+    logger.debug("Items and recipes json files found. Using those.")
     with open(file=items_path, mode='r', encoding='utf-8') as items_file:
         items_raw = json.load(items_file)
 
@@ -55,8 +52,6 @@ def import_game_data() -> tuple[dict[str, Item], dict[str, Recipe]]:
     return (items, recipes)
 
 def solve_factory(final_product_name: str, input_resources: dict[str, float], veto_list: list[str], recipes_dict: dict[str, Recipe], items_dict: dict[str, Item]) -> FactoryResult:
-
-    # items, recipes = import_game_data()
 
     final_product = items_dict[final_product_name]
 
@@ -154,7 +149,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
         else:
             volume_multiplier = 1
         resource_availability[class_name] = -volume_multiplier*quantity
-    factory_model = pulp.LpProblem("Maximize target item production", pulp.LpMaximize)
+    factory_model = pulp.LpProblem("Maximize_target_item_production", pulp.LpMaximize)
 
     for item in relevant_items:
         lhs = pulp.lpSum([production_coefficient(item_name=item, recipe_name=recipe) * recipe_vars[recipe] for recipe in relevant_recipes])
@@ -194,7 +189,7 @@ def solve_factory(final_product_name: str, input_resources: dict[str, float], ve
         if solution is None:
             raise ValueError("Found None recipe rate even though optimal solution was found")
         elif solution > 10**-6:
-            print(f'{recipes_dict[recipe].display_name}: {solution}')
+            logger.debug(f'{recipes_dict[recipe].display_name}: {solution}')
             return_recipe_rates[recipe] = solution
 
 

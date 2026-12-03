@@ -1,3 +1,4 @@
+import logging
 import sys
 
 from PySide6 import QtCore, QtWidgets
@@ -5,6 +6,7 @@ from PySide6 import QtCore, QtWidgets
 from engine.models import FactoryResult, Item, Recipe
 from engine.solver import import_game_data, solve_factory
 
+logger = logging.getLogger(__name__)
 
 class ResourceRow(QtWidgets.QWidget):
     def __init__(self, items_dict: dict[str, Item]):
@@ -235,8 +237,8 @@ class AdequactoryGui(QtWidgets.QWidget):
         target_item = self.target_selector.currentData()
         input_resources = self.resource_list.get_resources()
         solver_results = solve_factory(target_item, input_resources, self.veto_list.rows, self.recipes_dict, self.items_dict)
-        print("SOLVER FUNCTION OUTPUT BELOW")
-        print(solver_results)
+        logger.debug("SOLVER FUNCTION OUTPUT BELOW")
+        logger.debug(solver_results)
         self.recipes_list.show_results(solver_results, self.recipes_dict)
 
     @QtCore.Slot(str)
