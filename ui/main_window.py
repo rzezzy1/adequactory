@@ -89,34 +89,6 @@ class ResourceList(QtWidgets.QWidget):
             resources[class_name] = quantity
         return resources
 
-class RecipeRow(QtWidgets.QWidget):
-    def __init__(self, recipe_name: str, recipe_rate: float, game_recipes: dict[str, Recipe]):
-        super().__init__()
-
-        self.main_layout = QtWidgets.QHBoxLayout(self)
-
-        self.recipe_name_label = QtWidgets.QLabel(game_recipes[recipe_name].display_name)
-        self.recipe_name_label.setFixedWidth(250)
-        self.main_layout.addWidget(self.recipe_name_label)
-
-        self.recipe_rate_label = QtWidgets.QLabel(str(recipe_rate))
-        self.recipe_rate_label.setFixedWidth(69)
-        self.main_layout.addWidget(self.recipe_rate_label)
-
-        self.veto_recipe_button = QtWidgets.QPushButton("✗")
-        self.veto_recipe_button.setFixedWidth(25)
-        self.main_layout.addWidget(self.veto_recipe_button)
-        self.veto_recipe_button.clicked.connect(self.request_veto)
-
-        self.recipe_class_name = recipe_name
-
-
-    veto_requested = QtCore.Signal(str)
-
-    @QtCore.Slot()
-    def request_veto(self):
-        self.veto_requested.emit(self.recipe_class_name)
-
 class RecipeList(QtWidgets.QWidget):
     def __init__(self, recipes_dict: dict[str, Recipe]):
         super().__init__()
@@ -131,31 +103,41 @@ class RecipeList(QtWidgets.QWidget):
         self.output_rate_label = QtWidgets.QLabel("")
         self.main_layout.addWidget(self.output_rate_label)
 
-        self.rows: list[RecipeRow] = []
+        self.table = QtWidgets.QTableWidget()
+        self.main_layout.addWidget(self.table)
+        self.table.setColumnCount(3)
+        self.table.setHorizontalHeaderLabels(["Recipe Name", "Total Recipe Clock", ""])
 
     def show_results(self, factory_result:FactoryResult, recipes_dict: dict[str, Recipe]):
-        for row in self.rows:
-            self.main_layout.removeWidget(row)
-            row.deleteLater()
-        self.rows.clear()
+        self.table.setRowCount(0)
 
         if factory_result.status != "Optimal":
             self.status_label.setText("Calculation failed")
+            self.output_rate_label.setText("")
         else:
             if factory_result.recipe_rates is None:
                 raise TypeError("Calculation returned optimal but recipe_rates is None")
             else:
                 self.status_label.setText(factory_result.status)
                 self.output_rate_label.setText(f'Output rate: {factory_result.output_rate}')
+                self.table.setRowCount(len(factory_result.recipe_rates))
 
-            for recipe_name, recipe_rate in factory_result.recipe_rates.items():
-                self.add_row(recipe_name, recipe_rate, recipes_dict)
+            for row_number, (recipe_name, recipe_rate) in enumerate(factory_result.recipe_rates.items()):
+                self.add_row(recipe_name, recipe_rate, recipes_dict, row_number)
 
-    def add_row(self, recipe_name: str, recipe_rate: float, recipes_dict: dict[str, Recipe]):
-        new_row = RecipeRow(recipe_name, recipe_rate, recipes_dict)
-        self.rows.append(new_row)
-        self.main_layout.addWidget(new_row)
-        new_row.veto_requested.connect(self.veto_requested)
+    def add_row(self, recipe_name: str, recipe_rate: float, recipes_dict: dict[str, Recipe], row_number: int):
+        name_item = QtWidgets.QTableWidgetItem()
+        name_item.setData(QtCore.Qt.ItemDataRole.UserRole, recipe_name)
+        name_item.setData(QtCore.Qt.ItemDataRole.DisplayRole, recipes_dict[recipe_name].display_name)
+        self.table.setItem(row_number, 0, name_item)
+
+        rate_item = QtWidgets.QTableWidgetItem()
+        rate_item.setData(QtCore.Qt.ItemDataRole.DisplayRole, recipe_rate)
+        self.table.setItem(row_number, 1, rate_item)
+
+        veto_button = QtWidgets.QPushButton("✗")
+        self.table.setCellWidget(row_number, 2, veto_button)
+        veto_button.clicked.connect(lambda checked=False: self.veto_requested.emit(recipe_name))
 
     veto_requested = QtCore.Signal(str)
 
