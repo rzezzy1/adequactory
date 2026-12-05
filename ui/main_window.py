@@ -1,4 +1,5 @@
 import logging
+import math
 import sys
 
 from PySide6 import QtCore, QtWidgets
@@ -107,8 +108,8 @@ class RecipeList(QtWidgets.QWidget):
 
         self.table = QtWidgets.QTableWidget()
         self.main_layout.addWidget(self.table)
-        self.table.setColumnCount(3)
-        self.table.setHorizontalHeaderLabels(["Recipe Name", "Total Clock", "Exclude"])
+        self.table.setColumnCount(5)
+        self.table.setHorizontalHeaderLabels(["Recipe Name", "Total Clock", "Machine Count", "Clock per Machine", "Exclude"])
         self.table.resizeColumnsToContents()
 
     def show_results(self, factory_result:FactoryResult, recipes_dict: dict[str, Recipe]):
@@ -140,8 +141,19 @@ class RecipeList(QtWidgets.QWidget):
         rate_item.setData(QtCore.Qt.ItemDataRole.DisplayRole, recipe_rate)
         self.table.setItem(row_number, 1, rate_item)
 
+        clock_per_machine_item = QtWidgets.QTableWidgetItem()
+        self.table.setItem(row_number, 3, clock_per_machine_item)
+
+        machine_count_box = QtWidgets.QSpinBox()
+        self.table.setCellWidget(row_number, 2, machine_count_box)
+        machine_count_box.valueChanged.connect(lambda machines: clock_per_machine_item.setData(QtCore.Qt.ItemDataRole.DisplayRole, recipe_rate/machines))
+        machine_count_box.setRange(1, 69420)
+        # This comes after the above lambda because if the below setValue gets a machine count of 1,
+        # it doesn't actually change the value and fire the lambda, so the clock column would otherwise stay empty.
+        machine_count_box.setValue(math.ceil(round(recipe_rate,5)))
+
         veto_button = QtWidgets.QPushButton("✗")
-        self.table.setCellWidget(row_number, 2, veto_button)
+        self.table.setCellWidget(row_number, 4, veto_button)
         veto_button.clicked.connect(lambda checked=False: self.veto_requested.emit(recipe_name))
 
     veto_requested = QtCore.Signal(str)
@@ -185,7 +197,7 @@ class VetoList(QtWidgets.QWidget):
 class AdequactoryGui(QtWidgets.QWidget):
     def __init__(self, items_dict: dict[str, Item], recipes_dict: dict[str, Recipe]):
         super().__init__()
-        self.resize(840, 360)
+        self.resize(1080, 360)
 
         self.recipes_dict = recipes_dict
         self.items_dict = items_dict
