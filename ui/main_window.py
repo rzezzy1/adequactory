@@ -108,7 +108,8 @@ class RecipeList(QtWidgets.QWidget):
         self.table = QtWidgets.QTableWidget()
         self.main_layout.addWidget(self.table)
         self.table.setColumnCount(3)
-        self.table.setHorizontalHeaderLabels(["Recipe Name", "Total Recipe Clock", ""])
+        self.table.setHorizontalHeaderLabels(["Recipe Name", "Total Clock", "Exclude"])
+        self.table.resizeColumnsToContents()
 
     def show_results(self, factory_result:FactoryResult, recipes_dict: dict[str, Recipe]):
         self.table.setRowCount(0)
@@ -126,6 +127,8 @@ class RecipeList(QtWidgets.QWidget):
 
             for row_number, (recipe_name, recipe_rate) in enumerate(factory_result.recipe_rates.items()):
                 self.add_row(recipe_name, recipe_rate, recipes_dict, row_number)
+
+            self.table.resizeColumnsToContents()
 
     def add_row(self, recipe_name: str, recipe_rate: float, recipes_dict: dict[str, Recipe], row_number: int):
         name_item = QtWidgets.QTableWidgetItem()
@@ -182,6 +185,8 @@ class VetoList(QtWidgets.QWidget):
 class AdequactoryGui(QtWidgets.QWidget):
     def __init__(self, items_dict: dict[str, Item], recipes_dict: dict[str, Recipe]):
         super().__init__()
+        self.resize(840, 360)
+
         self.recipes_dict = recipes_dict
         self.items_dict = items_dict
 
